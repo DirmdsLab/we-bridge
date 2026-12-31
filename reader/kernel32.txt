@@ -1,0 +1,15 @@
+CloseHandle
+CreateFileW
+FreeLibrary
+GetCurrentProcessId
+GetCurrentThreadId
+GetEnvironmentVariableW
+GetModuleFileNameW
+GetModuleHandleW
+GetProcAddress
+GetProcessHeap
+GetTickCount64
+HeapAlloc
+HeapFree
+LoadLibraryW
+WriteFile

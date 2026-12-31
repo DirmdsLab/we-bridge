@@ -1,0 +1,16 @@
+{
+  "steamuser": {
+    "wproperties": {
+      "S:/steamapps/workshop/content/431960/1000000001/scene.pkg": {
+        "Monitor0": {
+          "wec_e": true,
+          "wec_sa": 100,
+          "wec_brs": 50,
+          "wec_con": 50,
+          "wec_hue": 50,
+          "schemecolor": "0.1 0.2 0.3"
+        }
+      }
+    }
+  }
+}

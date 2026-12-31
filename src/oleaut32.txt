@@ -1,0 +1,3 @@
+SysFreeString
+SysStringLen
+VariantClear

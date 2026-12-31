@@ -1,0 +1,4 @@
+GetClientRect
+GetDC
+IsWindow
+ReleaseDC

@@ -1,0 +1,5 @@
+RegCloseKey
+RegDeleteValueW
+RegOpenKeyExW
+RegQueryValueExW
+RegSetValueExW

@@ -1,0 +1,4 @@
+LIBRARY mfmediaengine.dll
+EXPORTS
+DllGetClassObject
+DllCanUnloadNow

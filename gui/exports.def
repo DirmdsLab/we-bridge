@@ -1,0 +1,3 @@
+LIBRARY we_userenv_compat.dll
+EXPORTS
+DeriveAppContainerSidFromAppContainerName

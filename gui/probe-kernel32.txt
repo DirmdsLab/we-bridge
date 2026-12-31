@@ -1,0 +1,11 @@
+ExitProcess
+FreeLibrary
+GetCommandLineW
+GetLastError
+GetModuleFileNameW
+GetModuleHandleExW
+GetProcAddress
+GetStdHandle
+LoadLibraryExW
+SetDllDirectoryW
+WriteFile

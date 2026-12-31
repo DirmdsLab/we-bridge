@@ -1,36 +1,38 @@
-# WE Bridge — panduan instalasi dan penggunaan (v18)
+# WE Bridge - Installation and Usage Guide (v18)
 
-**Versi acuan yang sudah diuji pengguna:** Wallpaper Engine **2.9.74 x64**, Steam **Flatpak**, **GE-Proton11-20**, NixOS, Fish, dan **Scene DX11 (HDR Support)**.
+**Tested reference setup:** Wallpaper Engine **2.9.74 x64**, **Steam Flatpak**, **GE-Proton11-20**, NixOS, Fish, and **Scene DX11 (HDR Support)**.
 
-WE Bridge menjalankan *Wallpaper Engine Windows* di Proton untuk preview scene/video, menyimpan perubahan **Wallpaper Settings** secara otomatis, dan memungkinkan ekspor **Send to Mobile Device → Export `.mpkg`**. Ketika host mengirim MP4 kepada WE, salinannya dapat disimpan di `~/Videos/WE-Exports`. Program ini **tidak** menginstal Wallpaper Engine atau konten Workshop dan bukan integrasi wallpaper desktop Linux.
+WE Bridge runs the Windows version of Wallpaper Engine through Proton to preview scene/video wallpapers, automatically preserve recognized **Wallpaper Settings** changes, and support **Send to Mobile Device -> Export `.mpkg`**. When the host receives an MP4 export from WE, it can also save a copy to `~/Videos/WE-Exports`.
 
-> **Penting:** v17 adalah perubahan **installer/dokumentasi + Bash gateway** di atas kode v16 yang dilaporkan pengguna sudah bekerja secara keseluruhan. **Tidak ada perubahan pada encoder, writer, pembaca stream, DLL video, audio, panelhost, GUI properties, atau proses auto-save.** Pembaruan paket dilakukan ketika Wallpaper Engine sudah keluar dari tray dan host lama dihentikan.
+WE Bridge does **not** install Wallpaper Engine or Workshop content, and it does not integrate wallpapers with the Linux desktop.
 
-## Ringkas: setelah terpasang
+> **Release scope:** v17 introduced documentation and the Bash gateway, building on the v16 media implementation. v18 adds a resizable preview window. The encoder, writer, stream reader, video/audio DLLs, GUI properties, and automatic settings persistence were not changed for the resize feature. Always exit Wallpaper Engine completely and stop the previous host before updating.
 
-Dari folder **`wallpaper_engine`** (terminal Fish ataupun Bash):
+## Quick start (after installation)
+
+Run these commands from your `wallpaper_engine` directory in either Fish or Bash:
 
 ```bash
-bash ./we-bridge/bridge.sh doctor    # cek path game, steamapps, prefix, GE-Proton11-20
-bash ./we-bridge/bridge.sh start     # jalankan host, lalu tekan Play di Steam
-bash ./we-bridge/bridge.sh report    # laporan tanpa membuka game baru
+bash ./we-bridge/bridge.sh doctor    # Check game path, steamapps, Proton prefix, and GE-Proton11-20
+bash ./we-bridge/bridge.sh start     # Start the host, then click Play in Steam
+bash ./we-bridge/bridge.sh report    # Show the most recent report without starting WE
 ```
 
-Steam → Wallpaper Engine → **Properties → Launch Options** (diatur **sekali**):
+Set the following **once** in Steam -> Wallpaper Engine -> **Properties -> Launch Options**:
 
 ```text
 bash ./we-bridge/launch.sh %command%
 ```
 
-**Tidak diperlukan** `set -U we_bridge`, `export we_bridge`, `WINEDLLOVERRIDES` di shell, `WINEPREFIX` permanen, maupun edit `config.fish`/`.bashrc`. Semua path dikirim sebagai argumen oleh gateway; override untuk game disetel di `launch.sh` **hanya dalam proses Steam/Proton yang sedang dijalankan**. Menutup proses itu tidak mengubah environment terminal utama.
+No permanent Fish `set -U we_bridge`, Bash `export we_bridge`, shell-level `WINEDLLOVERRIDES`, persistent `WINEPREFIX`, or edits to `config.fish`/`.bashrc` are needed. The gateway passes paths as process arguments. `launch.sh` applies game-specific overrides **only to the Steam/Proton process it starts**; the parent terminal environment is not modified.
 
-## 1. Prasyarat
+## 1. Requirements
 
-- Linux x86-64; Steam, akun Steam dan **Wallpaper Engine** (AppID `431960`) yang kamu miliki.
-- Python 3.10+, Bash, FFmpeg yang memiliki encoder `libx264`, `ffprobe`, `unzip`, dan `mpv` atau `ffplay` untuk audio.
-- **Rekomendasi reproduksibilitas: GE-Proton11-20**, bukan otomatis Proton Experimental atau sembarang GE terbaru. Rilis resmi: [GE-Proton11-20](https://github.com/GloriousEggroll/proton-ge-custom/releases/tag/GE-Proton11-20).
+- Linux x86-64, Steam, a Steam account, and a purchased copy of **Wallpaper Engine** (AppID `431960`).
+- Python 3.10+, Bash, `unzip`, FFmpeg with the `libx264` encoder, `ffprobe`, and `mpv` or `ffplay` for audio.
+- **Recommended reproducible runtime: GE-Proton11-20.** Do not silently substitute Proton Experimental or the latest GE-Proton release when comparing behavior with the tested setup. [Official GE-Proton11-20 release](https://github.com/GloriousEggroll/proton-ge-custom/releases/tag/GE-Proton11-20).
 
-Contoh paket di NixOS (gabungkan ke daftar paket yang sudah ada; **jangan menduplikasi** `environment.systemPackages`):
+Example NixOS packages (merge these into your **existing** package list; do not declare `environment.systemPackages` twice):
 
 ```nix
 environment.systemPackages = with pkgs; [
@@ -38,7 +40,7 @@ environment.systemPackages = with pkgs; [
 ];
 ```
 
-Lalu `sudo nixos-rebuild switch` jika konfigurasi diubah. Pada distro lain, pasang `python3`, `bash`, `unzip`, `ffmpeg`, dan `mpv` dari pengelola paket. Cek encoder:
+Apply changes with `sudo nixos-rebuild switch` when applicable. On other Linux distributions, install the equivalent dependencies through the distribution's package manager. Verify the encoder:
 
 ```bash
 ffmpeg -hide_banner -encoders | grep -w libx264
@@ -46,45 +48,51 @@ ffmpeg -hide_banner -encoders | grep -w libx264
 
 ### Steam Flatpak
 
-Bila belum memiliki Steam Flatpak:
+If Steam Flatpak is not installed yet:
 
 ```bash
 flatpak install flathub com.valvesoftware.Steam
 flatpak run com.valvesoftware.Steam
 ```
 
-Di NixOS, Flatpak dapat diaktifkan dengan `services.flatpak.enable = true;`. Bila instalasi sudah tersedia, **jangan instal Steam kedua**. Jika Steam library berada pada SSD/HDD lain, berikan izin Flatpak hanya untuk lokasi library tersebut, misalnya `flatpak override --user --filesystem="/mnt/SteamLibrary" com.valvesoftware.Steam` dan restart Steam. Sesuaikan lokasi sebenarnya, jangan menyalin path contoh.
+On NixOS, Flatpak can be enabled with `services.flatpak.enable = true;`. If Steam is already installed, **do not install a second copy**. For Steam libraries on another SSD/HDD, allow Steam Flatpak to access that specific library directory (replace the example path with the real path), then restart Steam:
 
-## 2. Pasang **GE-Proton11-20** (versi yang sama dengan lingkungan kerja)
+```bash
+flatpak override --user --filesystem="/mnt/SteamLibrary" com.valvesoftware.Steam
+```
 
-### Pilihan A — ProtonUp-Qt (disarankan)
+Steam native is also supported by the gateway, but the reference setup uses Steam Flatpak.
 
-1. Tutup Steam **sepenuhnya** (Steam → Exit, bukan hanya menutup jendelanya).
-2. Instal ProtonUp-Qt dari [Flathub](https://flathub.org/apps/net.davidotek.pupgui2):
+## 2. Install GE-Proton11-20
+
+### Option A - ProtonUp-Qt (recommended)
+
+1. **Quit Steam completely** using Steam -> Exit, rather than merely closing its window.
+2. Install and open [ProtonUp-Qt](https://flathub.org/apps/net.davidotek.pupgui2):
 
    ```bash
    flatpak install flathub net.davidotek.pupgui2
    flatpak run net.davidotek.pupgui2
    ```
 
-3. Pada ProtonUp-Qt, di **Install for** pilih **Steam (Flatpak)**, bukan Steam native atau Lutris.
-4. Pilih **Add version** → Compatibility tool **GE-Proton** → versi **GE-Proton11-20** → Install.
-5. Buka lagi Steam, pilih **Library → Wallpaper Engine → Properties → Compatibility**.
-6. Aktifkan **Force the use of a specific Steam Play compatibility tool** dan pilih **GE-Proton11-20** (sebagian installer menampilkan sufiks arsitektur atau `Flatpak`).
-7. Jalankan Wallpaper Engine **64-bit** sekali untuk membuat prefix; tutup game sepenuhnya melalui tray.
+3. In **Install for**, select **Steam (Flatpak)** (not native Steam or Lutris) for this setup.
+4. Click **Add version** -> select **GE-Proton** -> select **GE-Proton11-20** -> **Install**.
+5. Restart Steam. Open **Library -> Wallpaper Engine -> Properties -> Compatibility**.
+6. Enable **Force the use of a specific Steam Play compatibility tool**, then select **GE-Proton11-20**. The displayed name may have an architecture or Flatpak suffix.
+7. Start the **64-bit** Wallpaper Engine application once to initialize the Proton prefix, then exit fully through the system tray.
 
-ProtonUp-Qt secara resmi mendukung Steam Flatpak maupun native. Jangan mengandalkan label *Latest* apabila ingin membandingkan hasil dengan konfigurasi ini: **pilih 11-20 secara eksplisit**.
+ProtonUp-Qt supports Steam Flatpak and native Steam. Select **11-20 explicitly** rather than relying on a *Latest* option.
 
-### Pilihan B — instal manual, rilis yang dipatok
+### Option B - Manual installation (pinned release)
 
-Unduh berkas resmi **`GE-Proton11-20-x86_64.tar.gz`** dari [halaman rilis](https://github.com/GloriousEggroll/proton-ge-custom/releases/tag/GE-Proton11-20). Sebelum ekstraksi, cocokkan checksum berikut dengan berkas yang diunduh:
+Download **`GE-Proton11-20-x86_64.tar.gz`** from the [official release page](https://github.com/GloriousEggroll/proton-ge-custom/releases/tag/GE-Proton11-20). Before extraction, verify the downloaded archive against the checksum included in the original project documentation:
 
 ```bash
 cd "$HOME/Downloads"
 printf '%s  %s\n' '7a5212a5ef8329daebd726afa45db6281f8e9d7d7b1f9da17db3020f8c22bff1' 'GE-Proton11-20-x86_64.tar.gz' | sha256sum -c -
 ```
 
-Checksum ini berasal dari [manifes Flathub Proton-GE](https://github.com/flathub/com.valvesoftware.Steam.CompatibilityTool.Proton-GE/blob/master/com.valvesoftware.Steam.CompatibilityTool.Proton.yml) untuk artefak yang sama. **Jangan ekstrak jika verifikasi gagal.** Kemudian ekstrak ke folder kompatibilitas Steam Flatpak:
+The checksum was sourced from the [Flathub Proton-GE manifest](https://github.com/flathub/com.valvesoftware.Steam.CompatibilityTool.Proton-GE/blob/master/com.valvesoftware.Steam.CompatibilityTool.Proton.yml). **Do not extract an archive that fails verification.** For Steam Flatpak:
 
 ```bash
 mkdir -p "$HOME/.var/app/com.valvesoftware.Steam/data/Steam/compatibilitytools.d"
@@ -92,87 +100,87 @@ tar -xf "$HOME/Downloads/GE-Proton11-20-x86_64.tar.gz" \
   -C "$HOME/.var/app/com.valvesoftware.Steam/data/Steam/compatibilitytools.d"
 ```
 
-Setelah itu **restart Steam** dan pilih versinya di Compatibility. Untuk **Steam native**, gunakan `~/.steam/steam/compatibilitytools.d` sebagai tujuan, bukan folder Flatpak. Petunjuk resmi: [GE-Proton installation wiki](https://github.com/GloriousEggroll/proton-ge-custom/wiki/Installation).
+Restart Steam and select the compatibility tool under Wallpaper Engine's Compatibility settings. For **native Steam**, use `~/.steam/steam/compatibilitytools.d` instead of the Flatpak directory. See the [GE-Proton installation wiki](https://github.com/GloriousEggroll/proton-ge-custom/wiki/Installation).
 
-## 3. Pasang / perbarui WE Bridge
+## 3. Install or update WE Bridge
 
-1. Pastikan WE keluar **penuh** melalui system tray hingga Steam menampilkan tombol **Play**. Di terminal host versi sebelumnya tekan **Ctrl+C** dan tunggu cleanup selesai. Jangan menimpa DLL saat game hidup.
-2. Di Steam pilih Wallpaper Engine → **Manage → Browse local files**. Buka terminal dalam folder yang memuat `launcher.exe` dan `bin/wallpaperui.exe`.
-3. Simpan ZIP rilis v18 ke Downloads, lalu dari folder game jalankan:
+1. Exit Wallpaper Engine **completely** from the system tray until Steam shows **Play**. Press **Ctrl+C** in the previous host's terminal and let its cleanup finish. Never overwrite the DLLs while the game or host is running.
+2. In Steam, open Wallpaper Engine -> **Manage -> Browse local files**. Open a terminal in the directory containing `launcher.exe` and `bin/wallpaperui.exe`.
+3. Place the v18 release ZIP in Downloads. From the game directory run:
 
    ```bash
-   unzip -o "$HOME/Downloads/we-bridge-v18.zip" -d .
+   unzip -o "$HOME/Downloads/we-bridge-v18-english.zip" -d .
    bash ./we-bridge/bridge.sh doctor
    ```
 
-   Arsip berisi `we-bridge/`, sehingga file lama yang memang bagian paket akan ditimpa **di folder bridge yang sama**. Berkas pengaturan pengguna (`settings-state`, backup, log) tidak dihapus oleh skrip. Jika perlu rollback, salin folder lama ke lokasi backup **sebelum** menjalankan `unzip -o`.
+   The archive contains the `we-bridge/` directory and updates its packaged files in place. User settings, backups, and logs are not intentionally deleted by the gateway. For rollback, make a copy of the current `we-bridge/` directory **before** extracting a new archive.
 
-4. Di **Steam → Wallpaper Engine → Properties → Launch Options** gunakan tepat:
+4. Set **Steam -> Wallpaper Engine -> Properties -> Launch Options** to exactly:
 
    ```text
    bash ./we-bridge/launch.sh %command%
    ```
 
-   Ini diperlukan **sekali** agar ketika kamu klik Play, Steam menyalurkan perintah Proton ke pembungkus WE. Jangan menambahkan `--no-sandbox`, `WINEDLLOVERRIDES=...`, `WINEDEBUG=...`, atau `%command%` lain secara manual.
+   You only need to set this once. Do **not** append `--no-sandbox`, manual `WINEDLLOVERRIDES=...`, `WINEDEBUG=...`, or a second `%command%`.
 
-5. Untuk mulai:
+5. Start the host:
 
    ```bash
    bash ./we-bridge/bridge.sh start
    ```
 
-   Terminal host tetap terbuka. Klik **Play** di Steam, buka Wallpaper Settings seperti biasa, lalu ekspor scene jika diperlukan. Setelah selesai **keluar dari WE melalui tray terlebih dahulu**, baru Ctrl+C pada terminal host.
+   Keep the host terminal open. Click **Play** in Steam, use Wallpaper Settings, and export scenes as needed. When finished, **exit WE through the tray first**, then press Ctrl+C in the host terminal.
 
-### Tidak ada variable environment yang perlu disimpan
+### No persistent environment variables
 
-Gateway `bridge.sh` mendeteksi `steamapps` dari lokasi folder game dan, jika tersedia, prefix `compatdata/431960/pfx`. Ia juga bisa menemukan library yang dicatat dalam `libraryfolders.vdf`. Semua path diberikan ke host dengan `--steamapps` dan `--prefix`; ia **tidak** membuat variable universal Fish, mengubah PATH, atau menyunting konfigurasi Steam. `WINEDLLOVERRIDES` tetap diatur **per proses game** oleh `launch.sh` sesuai DLL yang benar-benar terpasang dari host. Ini adalah bagian dari mekanisme yang sebelumnya sudah berfungsi.
+`bridge.sh` discovers the `steamapps` path from the installed game and, when present, the Proton prefix at `compatdata/431960/pfx`. It can also inspect Steam library entries in `libraryfolders.vdf`. Paths are passed to the host through `--steamapps` and `--prefix`; the gateway does **not** create universal Fish variables, modify your permanent `PATH`, or edit Steam configuration files. `launch.sh` sets `WINEDLLOVERRIDES` for the game process based on the DLLs staged by the host.
 
-Perintah dapat dijalankan dari **direktori mana pun** selama menunjuk skrip dalam instalasi WE, misalnya untuk lokasi Flatpak default:
+You can invoke the gateway from **any working directory** using an absolute script path. For the typical Steam Flatpak location:
 
 ```bash
 bash "$HOME/.var/app/com.valvesoftware.Steam/.local/share/Steam/steamapps/common/wallpaper_engine/we-bridge/bridge.sh" start
 ```
 
-Untuk library SSD/HDD khusus, panggil `bridge.sh` dari path instalasi tersebut. Script tetap mendeteksi `steamapps` dan prefix tanpa perlu `set we=...`.
+If your Steam library is on a different SSD/HDD, use the actual installed path to `we-bridge/bridge.sh`; the script will resolve the game and prefix locations. No `set we=...` is required.
 
-Jika sebelumnya pernah menyetel variabel Fish universal `we_bridge`, **opsional** hapus satu kali dalam Fish: `set -eU we_bridge`. Hal itu tidak diperlukan untuk menggunakan gateway.
+If you previously configured a universal Fish variable named `we_bridge`, you can optionally remove that old setting **once** in Fish with `set -eU we_bridge`. This is not required for the gateway to work.
 
-## 4. Preview, Wallpaper Settings, dan ekspor
+## 4. Preview, Wallpaper Settings, and MPKG export
 
-1. Jalankan host dengan `bash ./we-bridge/bridge.sh start`, kemudian jalankan WE 64-bit dari Steam.
-2. Pilih Wallpaper, ubah checkbox/slider/warna di GUI. Bridge menyimpan perubahan yang berhasil diidentifikasi secara otomatis; tidak perlu Share JSON atau clipboard. Jika build GUI tidak dikenali, lihat pesan dan `auto-status.json`.
-3. Pilih **Send to Mobile Device → Export `.mpkg` → High Performance → Keep original aspect ratio → Original → 30 FPS**. Izinkan proses ekspor selesai; salinan MP4 (jika diaktifkan) terdapat di `~/Videos/WE-Exports`.
-4. **Preview sekarang bisa di-resize**: arahkan mouse ke tepi/sudut jendela **WE Video Preview**, lalu drag untuk memperbesar atau memperkecil. Tombol maximize serta double-click pada title bar juga tersedia. Jendela wallpaper yang ditanam di dalam preview mengikuti **client area** ketika di-resize, termasuk setelah ganti wallpaper. Pada Hyprland, pintasan resize dari window manager juga bisa digunakan bila dekorasi tidak mudah dijangkau.
-5. **Ukuran jendela tidak sama dengan resolusi pemutaran**. Decoder preview tetap dibatasi sekitar **960×540 @ 20 FPS**; memperbesar jendela hanya menskalakan tampilan. Kualitas ekspor tetap mengikuti dialog WE; **tidak** perlu memulai host dengan `--lite` atau mengubah `WINEDLLOVERRIDES` secara manual.
+1. Start the host with `bash ./we-bridge/bridge.sh start`, then launch **64-bit** Wallpaper Engine from Steam.
+2. Select a wallpaper and edit its checkboxes, sliders, or colors in the GUI. The bridge automatically saves changes it recognizes. **Share JSON or clipboard operations are not required.** If the installed GUI build is not recognized, check the host messages and `auto-status.json`.
+3. Export via **Send to Mobile Device -> Export `.mpkg` -> High Performance -> Keep original aspect ratio -> Original -> 30 FPS**. Allow WE to finish packaging. If MP4 copying is enabled, the copy is saved in `~/Videos/WE-Exports`.
+4. **Resize the preview window (new in v18):** drag an edge or corner of **WE Video Preview**. You can also use the maximize button or double-click the title bar. Embedded wallpaper renderer windows follow the preview's client area, including after switching wallpapers. If the decorations are difficult to grab on Hyprland, use your configured window-manager resize shortcut.
+5. **Window size does not change the decoding resolution.** The preview decoder remains limited to approximately **960x540 at 20 FPS**; enlarging the window scales the display. Export resolution and quality are determined by WE's export dialog. There is no need to start the host with `--lite` or change `WINEDLLOVERRIDES` manually.
 
-Catatan warna: slider global WE (Brightness/Contrast/Saturation/Hue) ditangani oleh filter FFmpeg yang merupakan **perkiraan**, bukan emulasi renderer WE piksel-per-piksel. `schemecolor` hanya berpengaruh bila scene menggunakan key itu; LUT khusus belum ditiru.
+**Color note:** Global WE Brightness, Contrast, Saturation, and Hue controls are approximated by FFmpeg filters rather than reproduced pixel-for-pixel from the WE renderer. `schemecolor` affects a scene only if that scene uses the property. Custom LUTs are not emulated.
 
-## 5. Perintah gateway dan pemecahan masalah
+## 5. Gateway commands and troubleshooting
 
-| Perintah | Kegunaan |
+| Command | Purpose |
 | --- | --- |
-| `bash ./we-bridge/bridge.sh start` | Mendeteksi lokasi Steam/WE, jalankan host dengan env sementara; klik Play di Steam. |
-| `bash ./we-bridge/bridge.sh doctor` | Cek lokasi `steamapps`, prefix, GE-Proton11-20, Python, FFmpeg. Tidak mengubah file. |
-| `bash ./we-bridge/bridge.sh report` | Diagnostik sesi terakhir tanpa memulai proses WE. |
-| `bash ./we-bridge/bridge.sh report --full` | Laporan detail (bisa berisi path/log sensitif). |
-| `bash ./we-bridge/bridge.sh cleanup` | Lepas file sementara yang dikelola bridge; **hanya setelah WE dan host berhenti penuh**. |
-| `bash ./we-bridge/bridge.sh start --output "$HOME/Videos/WE-Exports"` | Mengubah folder salinan MP4 untuk sesi tersebut. |
-| `bash ./we-bridge/bridge.sh start --no-copy` | Ekspor `.mpkg` tanpa menyimpan salinan MP4. |
+| `bash ./we-bridge/bridge.sh start` | Detect Steam/WE paths and start the host with process-local settings; then click Play in Steam. |
+| `bash ./we-bridge/bridge.sh doctor` | Check `steamapps`, Proton prefix, GE-Proton11-20, Python, and FFmpeg without modifying files. |
+| `bash ./we-bridge/bridge.sh report` | Show the latest session diagnostics without starting WE. |
+| `bash ./we-bridge/bridge.sh report --full` | Show detailed diagnostics; may include sensitive file paths and logs. |
+| `bash ./we-bridge/bridge.sh cleanup` | Remove managed temporary patches **only after WE and the host have fully stopped**. |
+| `bash ./we-bridge/bridge.sh start --output "$HOME/Videos/WE-Exports"` | Change the MP4 copy directory for this host session. |
+| `bash ./we-bridge/bridge.sh start --no-copy` | Export `.mpkg` without keeping an additional MP4 copy. |
 
-Jika instalasi berada pada lokasi yang tidak biasa, `bridge.sh` juga menerima `--game-dir PATH`, `--steamapps PATH`, serta `--prefix PATH`; keduanya diperiksa konsistensinya dengan folder game agar tidak diam-diam memakai instalasi lain. Lihat `bridge.sh --help`.
+For unusual installation layouts, `bridge.sh` also accepts `--game-dir PATH`, `--steamapps PATH`, and `--prefix PATH`. These are checked against the selected game installation to avoid using a different library inadvertently. Run `bridge.sh --help` for details.
 
-- **`GUI crash` tetapi wallpaper tetap berjalan**: cek `report`, lalu gunakan `bash ./we-bridge/launch.sh --debug %command%` sementara dalam Launch Options untuk satu sesi diagnostik; kembalikan opsi normal setelahnya. Log dan dump bisa berisi data pribadi.
-- **Ekspor `.mpkg` gagal**: pastikan host aktif sebelum game dimulai, pilih preset High Performance, periksa writer status pada report. Jangan mencampurkan host dua versi; keluar penuh sebelum menjalankan host baru.
-- **Pengaturan tidak tersimpan**: lihat `we-bridge/auto-status.json` (khususnya `gui_saved`, `accepted`, `unmatched`, dan `pending`). Lihat `CHANGELOG-v16.md` untuk batas adaptasi `schemecolor`.
-- **Ada DLL konflik / rollback gagal**: jangan menghapus `bin/.we-video-v1.json`, `we-bridge/.ui-state.json`, backup GUI, atau menghapus prefix Proton secara manual. Gateway `cleanup` menjalankan mekanisme pemulihan asli dan menolak file asing.
+- **GUI crashes but the wallpaper keeps playing:** run `report`. For one diagnostic session, temporarily change Steam Launch Options to `bash ./we-bridge/launch.sh --debug %command%`, then restore the normal options. Logs and dumps may include personal data.
+- **MPKG export fails:** make sure the host was running before the game started; choose High Performance and inspect the writer status in the report. Do not run two bridge hosts at once; fully exit before switching sessions.
+- **Settings are not persisted:** inspect `we-bridge/auto-status.json`, especially `gui_saved`, `accepted`, `unmatched`, and `pending`. See `CHANGELOG-v16.md` for `schemecolor` limitations.
+- **Conflicting DLLs or rollback failure:** do not manually delete `bin/.we-video-v1.json`, `we-bridge/.ui-state.json`, GUI backups, or the Proton prefix. The gateway's `cleanup` command uses the original safe restore mechanism and refuses unrelated files.
 
-### Jika preview masih tidak dapat di-resize
+### If the preview still cannot be resized
 
-Pastikan paket **v18** dipasang setelah keluar penuh dari Wallpaper Engine dan menghentikan host versi sebelumnya. File `we-bridge/panelhost.exe` pada v18 harus tertimpa oleh versi baru. Setelah host dijalankan dan Steam Play ditekan, seret **tepi jendela WE Video Preview**, bukan tepi jendela pemilih wallpaper `wallpaperui.exe`. Pesan `Preview client width` dan `Preview renderer windows resized` (jika anak renderer berubah ukuran) dicatat pada `we-bridge/session.log` untuk diagnosis. Jendela desktop ketika tidak memakai `--preview` sengaja tidak diubah.
+Confirm that **v18** was extracted **after fully exiting Wallpaper Engine and stopping the previous host**. The updated `we-bridge/panelhost.exe` must replace the old file. After starting the host and clicking Play, drag the border of **WE Video Preview**, not the separate `wallpaperui.exe` selection window. Resize diagnostics are recorded in `we-bridge/session.log` as `Preview client width` and `Preview renderer windows resized` (when embedded renderer windows change dimensions). Desktop-mode window behavior outside `--preview` was intentionally left unchanged.
 
-## 6. Bangun dari source dan pengujian
+## 6. Building from source and running tests
 
-Win64 helper dan DLL yang sudah dibangun ikut di dalam ZIP. Untuk membangun sendiri diperlukan toolchain GCC/MinGW yang mendukung target PE64, GNU binutils, Node.js untuk tes GUI, dan FFmpeg. Dari `we-bridge/`:
+Prebuilt Win64 helpers and DLLs are included in the ZIP. Building from source requires a PE64-capable GCC/MinGW toolchain, GNU binutils, Node.js for GUI tests, and FFmpeg. From `we-bridge/` run:
 
 ```bash
 bash rebuild.sh
@@ -180,15 +188,15 @@ bash test.sh
 python3 tests/verify_ui.py
 ```
 
-**Jalankan tes ketika WE/host tidak aktif.** Tidak semua tes memulai Wallpaper Engine asli; beberapa memakai mock dan FFmpeg untuk memeriksa hasil media.
+**Run tests only while WE and the host are stopped.** Some tests use mocks and FFmpeg and do not start the actual Wallpaper Engine application.
 
-## Ruang lingkup keamanan dan rujukan
+## Security scope and references
 
-`launch.sh` menolak argumen penonaktifan sandbox CEF. Kompatibilitas Userenv bukan sandbox Windows penuh. Jangan menjalankan proyek dengan `sudo`, dan hanya jalankan wallpaper serta konten yang kamu percaya. Bridge tidak meminta port jaringan, memodifikasi file startup shell, atau membaca clipboard secara otomatis.
+`launch.sh` rejects arguments that disable CEF sandboxing. The Userenv compatibility bridge does **not** implement a complete Windows sandbox. Do not run this project with `sudo`, and only use wallpaper/content sources you trust. WE Bridge does not require network ports, permanently modify shell startup files, or automatically read the clipboard.
 
-- [GE-Proton11-20 official release](https://github.com/GloriousEggroll/proton-ge-custom/releases/tag/GE-Proton11-20) dan [installation wiki](https://github.com/GloriousEggroll/proton-ge-custom/wiki/Installation).
-- [ProtonUp-Qt](https://github.com/DavidoTek/ProtonUp-Qt) untuk memasang GE-Proton pada Steam Flatpak/native.
-- [Steam Flatpak](https://github.com/flathub/com.valvesoftware.Steam) dan [Wallpaper Engine command-line documentation](https://help.wallpaperengine.io/en/functionality/cli.html).
-- [FFmpeg filters](https://ffmpeg.org/ffmpeg-filters.html), [Wine Media Foundation IDL](https://github.com/wine-mirror/wine/blob/master/include/mfreadwrite.idl), dan [Microsoft IMFByteStream](https://learn.microsoft.com/en-us/windows/win32/api/mfobjects/nf-mfobjects-imfbytestream-getcurrentposition).
+- [Official GE-Proton11-20 release](https://github.com/GloriousEggroll/proton-ge-custom/releases/tag/GE-Proton11-20) and [installation wiki](https://github.com/GloriousEggroll/proton-ge-custom/wiki/Installation).
+- [ProtonUp-Qt](https://github.com/DavidoTek/ProtonUp-Qt) for installing GE-Proton on Steam Flatpak/native.
+- [Steam Flatpak](https://github.com/flathub/com.valvesoftware.Steam) and [Wallpaper Engine command-line documentation](https://help.wallpaperengine.io/en/functionality/cli.html).
+- [FFmpeg filters](https://ffmpeg.org/ffmpeg-filters.html), [Wine Media Foundation IDL](https://github.com/wine-mirror/wine/blob/master/include/mfreadwrite.idl), and [Microsoft IMFByteStream](https://learn.microsoft.com/en-us/windows/win32/api/mfobjects/nf-mfobjects-imfbytestream-getcurrentposition).
 
-Proyek komunitas tidak resmi; tidak berafiliasi dengan Wallpaper Engine, Valve, GE-Proton, atau Wine.
+Unofficial community project, not affiliated with Wallpaper Engine, Valve, GE-Proton, or Wine.

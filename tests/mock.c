@@ -15,16 +15,17 @@ typedef S (abi *PROC)(H,U,Q,S);
 typedef struct {U style;PROC proc;int x,y; H instance,icon,cursor,bg;const W*menu,*name;} Cls;
 typedef struct {U size,usage,pid;Q heap;U mod,threads,parent;int pri;U flags;W name[260];} ProcessEntry;
 typedef struct {H hwnd;U msg;Q w;S l;U t;int x,y;U priv;} M;
-typedef struct {H parent;const W*cls;U vis;int dead;} Win;
+typedef struct {H parent;const W*cls;U vis;int dead;int clientw,clienth;} Win;
 int abi settings_events_init(const W *root){(void)root;return 1;}
 int abi settings_events_watch(U pid){(void)pid;return 1;}
 void abi settings_events_unwatch(U pid){(void)pid;}
 void abi settings_events_close(void){}
-static Win win[16],external={NULL,L"WPEDesktopDX11Window",0,0};
+static Win win[16],external={NULL,L"WPEDesktopDX11Window",0,0,960,540};
+static Win nested={NULL,L"WPEDesktopCEFWindow",1,0,480,270},ui_child={NULL,L"WPEUI",1,0,300,200};
 static H order[16],host,progman; static int num,tot,clockms,cycles,isClassic,isPreview,isDirect,existing;
 static PROC handler;
 static Win ui={NULL,L"WPEUI",1,0};
-static int action,created,controls;
+static int action,created,controls,preview_resizes;
 typedef struct {U pid;int until,closed;U code;} GuiHandle;
 static GuiHandle gui_handles[24];
 static U gui_opens,gui_attempts,gui_snapshot_index;
@@ -136,7 +137,8 @@ void abi ExitProcess(U c){
  }
  assert(installed&&removed==1);
 #endif
- if(!existing){assert(controls==!!(action&&!getenv("NO_UI")));assert(c==0&&cycles>9&&num==(isClassic?4:5));assert(((Win*)host)->dead);}
+ if(!existing){assert(controls==!!(action&&!getenv("NO_UI")));assert(c==0&&cycles>9&&num==(isClassic?4:5));assert(((Win*)host)->dead);
+  if(isPreview)assert(preview_resizes>=2);else assert(preview_resizes==0);}
  else assert(c==4&&num==0);
  for(U i=0;i<gui_opens;i++)assert(gui_handles[i].closed);
  if(getenv("GUI_CONCURRENT"))assert(gui_opens==3&&gui_attempts==3);
@@ -149,7 +151,10 @@ void abi ExitProcess(U c){
 W abi RegisterClassW(const Cls*c){handler=c->proc;return 1;}
 H abi CreateWindowExW(U ex,const W*c,const W*t,U style,int x,int y,int w,int h,H p,H menu,H inst,H more){
  assert(w>0&&h>0);assert(num<16);
- Win*v=win+num++;v->parent=p;v->cls=c;v->vis=!!(style&0x10000000);
+ Win*v=win+num++;v->parent=p;v->cls=c;v->vis=!!(style&0x10000000);v->clientw=w;v->clienth=h;
+ if(equal(c,L"WorkerW")&&!p&&equal(t,L"WE Video Preview")){
+  assert(isPreview&&(style&0x00040000u)&&(style&0x00010000u));
+ }
  if(!p){memmove(order+1,order,tot*sizeof(H));order[0]=v;tot++;}
  if(equal(c,L"Progman"))progman=v;
  if(equal(c,L"WorkerW"))host=v;
@@ -164,6 +169,10 @@ H abi FindWindowExW(H p,H after,const W*c,const W*t){
  return 0;
 }
 int abi SetWindowPos(H a,H b,int x,int y,int w,int h,U flags){
+ if(a==&external){
+  assert(isPreview&&b==0&&x==0&&y==0&&w>0&&h>0&&flags==0x0014u);
+  external.clientw=w;external.clienth=h;preview_resizes++;return 1;
+ }
  int k=0;H sorted[16];
  for(int i=0;i<tot;i++){if(order[i]!=a)sorted[k++]=order[i];if(order[i]==b)sorted[k++]=a;}
  if(b==(H)1)sorted[k++]=a;
@@ -173,10 +182,22 @@ H abi GetShellWindow(void){return 0;}
 H abi LoadCursorW(H a,const W*b){return 0;}
 S abi DefWindowProcW(H w,U m,Q a,S b){return 0;}
 S abi DispatchMessageW(const M*m){return 0;}
-U abi GetWindowThreadProcessId(H w,U*p){*p=w==&external?222:w==&ui?224:123;return 1;}
-int abi EnumChildWindows(H p,int(abi *cb)(H,S),S v){if(p==host&&cycles>=2&&cycles<5)cb(&external,v);return 1;}
+U abi GetWindowThreadProcessId(H w,U*p){*p=w==&external||w==&nested||w==&ui_child?222:w==&ui?224:123;return 1;}
+int abi EnumChildWindows(H p,int(abi *cb)(H,S),S v){
+ if(p==host&&cycles>=2&&cycles<5){
+  nested.parent=&external;ui_child.parent=host;
+  cb(&external,v);cb(&nested,v);cb(&ui_child,v);
+ }
+ return 1;
+}
 int abi EnumWindows(int(abi *cb)(H,S),S v){for(int i=0;i<tot;i++)cb(order[i],v);if(!getenv("NO_UI")&&cycles>=2&&cycles<5)cb(&ui,v);return 1;}
 int abi GetClassNameW(H w,W*b,int n){return set(b,((Win*)w)->cls);}
+H abi GetAncestor(H w,U how){assert(how==1);return ((Win*)w)->parent;}
+typedef struct {int left,top,right,bottom;} R;
+int abi GetClientRect(H w,R*r){
+ Win *a=(Win*)w;
+ r->left=0;r->top=0;r->right=a->clientw;r->bottom=a->clienth;return 1;
+}
 int abi GetSystemMetrics(int idx){return idx==78?1920:(idx==79?1080:(idx==80?1:0));}
 int abi SetProcessDPIAware(void){return 1;}
 int abi IsWindow(H w){return !((Win*)w)->dead;}
@@ -186,6 +207,23 @@ Q abi SetTimer(H w,Q a,U t,H cb){return 1;}
 int abi GetMessageW(M*m,H a,U b,U c){
  ++cycles;clockms+=750;assert(cycles<30);
  if(cycles==1){assert(((Win*)host)->vis==isPreview);handler(progman,0x052c,13,1);}
+ if(isPreview&&cycles==3){
+   /* Win32 sends WM_SIZE when the user drags the preview frame. */
+   external.parent=host;
+   ((Win*)host)->clientw=1234;((Win*)host)->clienth=699;
+   handler(host,0x0005,0,0);
+   assert(preview_resizes==1&&external.clientw==1234&&external.clienth==699);
+   assert(nested.clientw==480&&nested.clienth==270&&ui_child.clientw==300);
+   /* Minimized windows have a zero-size client; never collapse video. */
+   ((Win*)host)->clientw=((Win*)host)->clienth=0;
+   handler(host,0x0005,1,0);
+   assert(preview_resizes==1);
+   ((Win*)host)->clientw=1234;((Win*)host)->clienth=699;
+ }
+ if(isPreview&&cycles==4){
+   /* Reattached wallpaper needs the current preview size as well. */
+   external.clientw=960;external.clienth=540;
+ }
  m->msg=0x113;m->hwnd=0;return 1;
 }
 int abi TranslateMessage(const M*m){return 1;}

@@ -1,4 +1,4 @@
-# WE Bridge — panduan instalasi dan penggunaan (v17)
+# WE Bridge — panduan instalasi dan penggunaan (v18)
 
 **Versi acuan yang sudah diuji pengguna:** Wallpaper Engine **2.9.74 x64**, Steam **Flatpak**, **GE-Proton11-20**, NixOS, Fish, dan **Scene DX11 (HDR Support)**.
 
@@ -98,10 +98,10 @@ Setelah itu **restart Steam** dan pilih versinya di Compatibility. Untuk **Steam
 
 1. Pastikan WE keluar **penuh** melalui system tray hingga Steam menampilkan tombol **Play**. Di terminal host versi sebelumnya tekan **Ctrl+C** dan tunggu cleanup selesai. Jangan menimpa DLL saat game hidup.
 2. Di Steam pilih Wallpaper Engine → **Manage → Browse local files**. Buka terminal dalam folder yang memuat `launcher.exe` dan `bin/wallpaperui.exe`.
-3. Simpan ZIP rilis v17 ke Downloads, lalu dari folder game jalankan:
+3. Simpan ZIP rilis v18 ke Downloads, lalu dari folder game jalankan:
 
    ```bash
-   unzip -o "$HOME/Downloads/we-bridge-v17.zip" -d .
+   unzip -o "$HOME/Downloads/we-bridge-v18.zip" -d .
    bash ./we-bridge/bridge.sh doctor
    ```
 
@@ -142,7 +142,8 @@ Jika sebelumnya pernah menyetel variabel Fish universal `we_bridge`, **opsional*
 1. Jalankan host dengan `bash ./we-bridge/bridge.sh start`, kemudian jalankan WE 64-bit dari Steam.
 2. Pilih Wallpaper, ubah checkbox/slider/warna di GUI. Bridge menyimpan perubahan yang berhasil diidentifikasi secara otomatis; tidak perlu Share JSON atau clipboard. Jika build GUI tidak dikenali, lihat pesan dan `auto-status.json`.
 3. Pilih **Send to Mobile Device → Export `.mpkg` → High Performance → Keep original aspect ratio → Original → 30 FPS**. Izinkan proses ekspor selesai; salinan MP4 (jika diaktifkan) terdapat di `~/Videos/WE-Exports`.
-4. Preview video memang dibatasi sekitar **960×540 @ 20 FPS**. Kualitas ekspor mengikuti dialog WE, **tidak** perlu memulai host dengan `--lite` atau mengubah `WINEDLLOVERRIDES` secara manual.
+4. **Preview sekarang bisa di-resize**: arahkan mouse ke tepi/sudut jendela **WE Video Preview**, lalu drag untuk memperbesar atau memperkecil. Tombol maximize serta double-click pada title bar juga tersedia. Jendela wallpaper yang ditanam di dalam preview mengikuti **client area** ketika di-resize, termasuk setelah ganti wallpaper. Pada Hyprland, pintasan resize dari window manager juga bisa digunakan bila dekorasi tidak mudah dijangkau.
+5. **Ukuran jendela tidak sama dengan resolusi pemutaran**. Decoder preview tetap dibatasi sekitar **960×540 @ 20 FPS**; memperbesar jendela hanya menskalakan tampilan. Kualitas ekspor tetap mengikuti dialog WE; **tidak** perlu memulai host dengan `--lite` atau mengubah `WINEDLLOVERRIDES` secara manual.
 
 Catatan warna: slider global WE (Brightness/Contrast/Saturation/Hue) ditangani oleh filter FFmpeg yang merupakan **perkiraan**, bukan emulasi renderer WE piksel-per-piksel. `schemecolor` hanya berpengaruh bila scene menggunakan key itu; LUT khusus belum ditiru.
 
@@ -164,6 +165,10 @@ Jika instalasi berada pada lokasi yang tidak biasa, `bridge.sh` juga menerima `-
 - **Ekspor `.mpkg` gagal**: pastikan host aktif sebelum game dimulai, pilih preset High Performance, periksa writer status pada report. Jangan mencampurkan host dua versi; keluar penuh sebelum menjalankan host baru.
 - **Pengaturan tidak tersimpan**: lihat `we-bridge/auto-status.json` (khususnya `gui_saved`, `accepted`, `unmatched`, dan `pending`). Lihat `CHANGELOG-v16.md` untuk batas adaptasi `schemecolor`.
 - **Ada DLL konflik / rollback gagal**: jangan menghapus `bin/.we-video-v1.json`, `we-bridge/.ui-state.json`, backup GUI, atau menghapus prefix Proton secara manual. Gateway `cleanup` menjalankan mekanisme pemulihan asli dan menolak file asing.
+
+### Jika preview masih tidak dapat di-resize
+
+Pastikan paket **v18** dipasang setelah keluar penuh dari Wallpaper Engine dan menghentikan host versi sebelumnya. File `we-bridge/panelhost.exe` pada v18 harus tertimpa oleh versi baru. Setelah host dijalankan dan Steam Play ditekan, seret **tepi jendela WE Video Preview**, bukan tepi jendela pemilih wallpaper `wallpaperui.exe`. Pesan `Preview client width` dan `Preview renderer windows resized` (jika anak renderer berubah ukuran) dicatat pada `we-bridge/session.log` untuk diagnosis. Jendela desktop ketika tidak memakai `--preview` sengaja tidak diubah.
 
 ## 6. Bangun dari source dan pengujian
 

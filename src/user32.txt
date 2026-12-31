@@ -5,7 +5,9 @@ DispatchMessageW
 EnumChildWindows
 EnumWindows
 FindWindowExW
+GetAncestor
 GetClassNameW
+GetClientRect
 GetMessageW
 GetShellWindow
 GetSystemMetrics

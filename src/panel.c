@@ -11,6 +11,7 @@ typedef struct { U style; Proc proc; int cls_extra,win_extra; H instance,icon,cu
 typedef struct { U cb; W *reserved,*desk,*title; U x,y,w,h,xc,yc,fill,flags; W show,n; void *ptr; H in,out,err; } SI;
 typedef struct { H process,thread; U pid,tid; } PI;
 typedef struct { H hwnd; U msg; Q w; S l; U time; int x,y; U priv; } Msg;
+typedef struct { int left,top,right,bottom; } Rect;
 typedef struct { U size,use,pid; Q heap; U mod,threads,parent; int priority; U flags; W name[260]; } PE;
 _Static_assert(sizeof(WC)==72 && sizeof(SI)==104 && sizeof(PI)==24 && sizeof(Msg)==48 && sizeof(PE)==568,"Win64 structures");
 extern H GetModuleHandleW(const W*),CreateFileW(const W*,U,U,H,U,U,H),CreateToolhelp32Snapshot(U,U);
@@ -28,6 +29,8 @@ extern U GetWindowThreadProcessId(H,U*);
 extern int EnumChildWindows(H,int (*)(H,S),S),EnumWindows(int (*)(H,S),S);
 extern int GetClassNameW(H,W*,int),GetSystemMetrics(int),SetProcessDPIAware(void);
 extern int IsWindow(H),IsWindowVisible(H),SetWindowPos(H,H,int,int,int,int,U);
+extern int GetClientRect(H,Rect*);
+extern H GetAncestor(H,U);
 extern Q SetTimer(H,Q,U,H);
 extern int GetMessageW(Msg*,H,U,U),TranslateMessage(const Msg*),DestroyWindow(H);
 extern int InitCommonControlsEx(const U*);
@@ -39,6 +42,9 @@ extern int InitCommonControlsEx(const U*);
 #define VIS 0x10000000u
 #define TOOL 0x08000080u
 #define POSFLAGS 0x0013u
+#define SIZINGFLAGS 0x0014u /* SWP_NOZORDER | SWP_NOACTIVATE */
+#define PREVIEW_FRAME 0x00cf0000u /* caption, system menu, sizing frame, min/max */
+#define WM_SIZE 0x0005u
 #define BOTTOM ((H)1)
 extern int settings_events_init(const W*);
 extern int settings_events_watch(U);
@@ -52,6 +58,8 @@ static U classic,direct,attached,all,session,startedOnce;
 static int x,y,w,h;
 static U action,uiVisible,sent,ready,childSinceControl;
 static H control;
+static U sizingPreview;
+static int lastPreviewW=-1,lastPreviewH=-1;
 #ifdef WE_ACTIVATE
 extern U we_com_previous(void);
 extern U we_com_install(const W*),we_com_remove(const W*),we_com_probe(void);
@@ -121,11 +129,45 @@ static void order(void){
  SetWindowPos(front,BOTTOM,0,0,0,0,POSFLAGS);
  SetWindowPos(back,front,0,0,0,0,POSFLAGS);
 }
+/* Resize only direct wallpaper renderer children of the preview. Never touch
+   desktop workers, nested Chromium/CEF controls, or the Wallpaper Engine GUI.
+   The timer also handles wallpapers attached after the last WM_SIZE event. */
+typedef struct { int width,height; U resized; } PreviewSize;
+static int resize_preview_child(H child,S context){
+ PreviewSize *size=(PreviewSize*)(Q)context;
+ if(GetAncestor(child,1)!=back)return 1; /* GA_PARENT excludes owners. */
+ U pid=0;GetWindowThreadProcessId(child,&pid);
+ if(!pid||pid==own)return 1;
+ W cls[80]={0};
+ if(!GetClassNameW(child,cls,80)||!prefix(cls,L"WPE")||equal(cls,L"WPEUI"))return 1;
+ Rect rect={0};
+ if(GetClientRect(child,&rect)&&rect.right-rect.left==size->width&&
+    rect.bottom-rect.top==size->height)return 1;
+ if(SetWindowPos(child,0,0,0,size->width,size->height,SIZINGFLAGS))size->resized++;
+ return 1;
+}
+static void resize_preview(void){
+ if(!preview||!back||!IsWindow(back)||sizingPreview)return;
+ Rect rect={0};if(!GetClientRect(back,&rect))return;
+ int width=rect.right-rect.left,height=rect.bottom-rect.top;
+ if(width<1||height<1)return; /* Do not collapse children when minimized. */
+ if(lastPreviewW!=width||lastPreviewH!=height){
+    lastPreviewW=width;lastPreviewH=height;
+    note("Preview client width",(U)width);
+    note("Preview client height",(U)height);
+ }
+ PreviewSize size={width,height,0};
+ sizingPreview=1;
+ EnumChildWindows(back,resize_preview_child,(S)(Q)&size);
+ sizingPreview=0;
+ if(size.resized)note("Preview renderer windows resized",size.resized);
+}
 static S procedure(H window,U msg,Q wp,S lp){
  if(msg==0x052c){
     if(++requests<=6){note("Received Progman 0x052c, wParam",(U)wp);note("0x052c lParam",(U)lp);}
     order();return 0;
  }
+ if(msg==WM_SIZE&&preview&&window==back){resize_preview();return 0;}
  if(msg==0x10){if(preview&&window==back)ShowWindow(back,0);return 0;}
  if(msg==0x11)return 1;
  return DefWindowProcW(window,msg,wp,lp);
@@ -169,9 +211,9 @@ static int create_host(void){
  if(!icons)note("Optional list view missing",GetLastError());
  if(preview){
    int pw=w>960?960:w,ph=h>540?540:h;
-   /* Caption and close button, no resize border. Avoid a transparent
-      unpainted background when the renderer reattaches. */
-   back=CreateWindowExW(0,L"WorkerW",L"WE Video Preview",0x00ca0000u|CLIP,
+   /* Resizable native window; children follow its client area, including
+      on maximize, after wallpaper changes, and with HiDPI decorations. */
+   back=CreateWindowExW(0,L"WorkerW",L"WE Video Preview",PREVIEW_FRAME|CLIP,
              x+16,y+32,pw,ph,0,0,app,0);
    if(back)ShowWindow(back,4);
  }else back=make(L"WorkerW",L"",0);
@@ -273,6 +315,7 @@ static void count(void){
 }
 static void trace(void){
  if(back)inspect();
+ if(preview)resize_preview();
  paths=0;count();
  U now=attached+(all<<16);
  if(now!=previousChildren){

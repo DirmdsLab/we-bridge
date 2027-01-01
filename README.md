@@ -146,6 +146,21 @@ Restart Steam and select the compatibility tool under Wallpaper Engine's Compati
 
    Keep the host terminal open. Click **Play** in Steam, use Wallpaper Settings, and export scenes as needed. When finished, **exit WE through the tray first**, then press Ctrl+C in the host terminal.
 
+## Known Issues
+
+### Wallpaper Engine UI Crash (0x80000003)
+
+Wallpaper Engine may display a crash dialog caused by `wallpaperui.exe` with error code `0x80000003`.
+
+**Temporary workaround:**
+- Ignore the crash dialog and do not click **OK**.
+- Wallpaper Engine will continue to function normally while the dialog remains open.
+- Clicking **OK** will close the GUI.
+- If the GUI closes, it can be reopened through the system tray icon.
+
+This issue can be safely ignored for now, as it does not prevent Wallpaper Engine from functioning.
+
+
 ### No persistent environment variables
 
 `bridge.sh` discovers the `steamapps` path from the installed game and, when present, the Proton prefix at `compatdata/431960/pfx`. It can also inspect Steam library entries in `libraryfolders.vdf`. Paths are passed to the host through `--steamapps` and `--prefix`; the gateway does **not** create universal Fish variables, modify your permanent `PATH`, or edit Steam configuration files. `launch.sh` sets `WINEDLLOVERRIDES` for the game process based on the DLLs staged by the host.

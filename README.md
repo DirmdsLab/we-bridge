@@ -106,14 +106,29 @@ Restart Steam and select the compatibility tool under Wallpaper Engine's Compati
 
 1. Exit Wallpaper Engine **completely** from the system tray until Steam shows **Play**. Press **Ctrl+C** in the previous host's terminal and let its cleanup finish. Never overwrite the DLLs while the game or host is running.
 2. In Steam, open Wallpaper Engine -> **Manage -> Browse local files**. Open a terminal in the directory containing `launcher.exe` and `bin/wallpaperui.exe`.
-3. Place the v18 release ZIP in Downloads. From the game directory run:
+3. **Clone the public GitHub repository** into the Wallpaper Engine directory. From the game directory run:
 
    ```bash
-   unzip -o "$HOME/Downloads/we-bridge-v18-english.zip" -d .
+   git clone https://github.com/DirmdsLab/we-bridge.git we-bridge
    bash ./we-bridge/bridge.sh doctor
    ```
 
-   The archive contains the `we-bridge/` directory and updates its packaged files in place. User settings, backups, and logs are not intentionally deleted by the gateway. For rollback, make a copy of the current `we-bridge/` directory **before** extracting a new archive.
+   This creates `wallpaper_engine/we-bridge/`, containing `bridge.sh` and the other bridge files. If `we-bridge/` already exists from a previous ZIP-based installation, **do not clone over it**. With Wallpaper Engine and the host fully stopped, back it up first:
+
+   ```bash
+   mv ./we-bridge "./we-bridge.backup.$(date +%Y%m%d-%H%M%S)"
+   git clone https://github.com/DirmdsLab/we-bridge.git we-bridge
+   bash ./we-bridge/bridge.sh doctor
+   ```
+
+   For future updates to an existing Git clone, instead run:
+
+   ```bash
+   git -C ./we-bridge pull --ff-only
+   bash ./we-bridge/bridge.sh doctor
+   ```
+
+   If `git pull` reports local modifications or a divergent branch, review them before updating. Do not use `git reset --hard` just to force an update. Back up bridge state and settings before replacing an older installation.
 
 4. Set **Steam -> Wallpaper Engine -> Properties -> Launch Options** to exactly:
 
@@ -180,7 +195,7 @@ Confirm that **v18** was extracted **after fully exiting Wallpaper Engine and st
 
 ## 6. Building from source and running tests
 
-Prebuilt Win64 helpers and DLLs are included in the ZIP. Building from source requires a PE64-capable GCC/MinGW toolchain, GNU binutils, Node.js for GUI tests, and FFmpeg. From `we-bridge/` run:
+The v18 release package includes prebuilt Win64 helpers and DLLs. If your Git checkout does not include generated binaries, build them from source before starting the host. Building from source requires a PE64-capable GCC/MinGW toolchain, GNU binutils, Node.js for GUI tests, and FFmpeg. From `we-bridge/` run:
 
 ```bash
 bash rebuild.sh
